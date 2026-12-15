@@ -2,6 +2,8 @@
 
 Homebrew tap for The 40 Thieves tools.
 
+[Project page](https://the40thieves.dev/homebrew-tap/) · [Getting started](#install) · [Issues](https://github.com/The-40-Thieves/homebrew-tap/issues)
+
 ## Install
 
 ```
