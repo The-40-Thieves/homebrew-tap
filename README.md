@@ -1,5 +1,7 @@
 # homebrew-tap
 
+[![homebrew-tap project overview](https://the40thieves.dev/og/card/homebrew-tap.svg?v=glass-1)](https://the40thieves.dev/homebrew-tap/)
+
 Homebrew tap for The 40 Thieves tools.
 
 [Project page](https://the40thieves.dev/homebrew-tap/) · [Getting started](#install) · [Issues](https://github.com/The-40-Thieves/homebrew-tap/issues)
