@@ -13,6 +13,17 @@ brew install the-40-thieves/tap/alexandria-mcp
 brew install the-40-thieves/tap/reliquary-tc
 ```
 
+### Check or upgrade one installation
+
+Choose the formula you installed. For Reliquary-TC, replace alexandria-mcp with reliquary-tc in each command that names the package.
+
+```sh
+brew list --versions alexandria-mcp
+brew update
+brew upgrade the-40-thieves/tap/alexandria-mcp
+brew list --versions alexandria-mcp
+```
+
 ## Formulae
 
 - `alexandria-mcp`: MCP server for natural-language search, full-text reading,
