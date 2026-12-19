@@ -73,8 +73,9 @@ the release checksums before updating the formula.
 
 GitHub signs the bot commit using the workflow token. The workflow checks
 that signature and the exact formula change before linking to a branch such as
-`codex/reliquary-tc-v2.0.1`. Later runs reuse the same branch if the formula still
-matches and there are no unrelated changes. A mismatch or missing signature stops the run for review.
+`codex/reliquary-tc-v2.0.1`. Later runs reuse the branch only while its parent
+is still the current main and the signed formula change matches. A mismatch
+or missing signature stops the run for review.
 If the API call failed after branch creation, retry on the same main commit.
 The workflow never force-pushes. Inspect stale or edited branches manually.
 To retry, select **Run workflow** on `main`. Leave the tag blank for the latest
