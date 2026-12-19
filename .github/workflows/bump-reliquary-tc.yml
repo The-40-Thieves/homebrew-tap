@@ -9,14 +9,21 @@ on:
         type: string
         default: ''
 
+concurrency:
+  group: reliquary-tc-formula
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
 jobs:
   bump:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0
 
       - name: Determine target tag
         id: target
@@ -38,8 +45,8 @@ jobs:
               --json tagName \
               --jq '.[0].tagName')
           fi
-          if [[ -z "${tag}" ]]; then
-            echo "::error::could not determine a target reliquary-tc release tag"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::expected a stable release tag such as v2.0.1"
             exit 1
           fi
           echo "tag=${tag}" >>"${GITHUB_OUTPUT}"
@@ -97,19 +104,11 @@ jobs:
           scripts/bump-reliquary-tc.sh "${TAG}" "${SHASUMS_FILE}" "${FORMULA_FILE}"
           ruby -c "${FORMULA_FILE}"
 
-      - name: Commit and push
+      - name: Prepare the formula review branch
         if: steps.target.outputs.tag != format('v{0}', steps.current.outputs.current)
         env:
           TAG: ${{ steps.target.outputs.tag }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/reliquary-tc.rb
-          git commit -m "reliquary-tc ${TAG}: bump formula"
-          # This tap has no CI to wait for, so pushing straight to main is the
-          # same thing a human maintainer would do by hand for this bump.
-          git push origin HEAD:main
+        run: bash scripts/prepare-formula-review.sh
 
       - name: No update needed
         if: steps.target.outputs.tag == format('v{0}', steps.current.outputs.current)

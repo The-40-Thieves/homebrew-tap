@@ -57,25 +57,22 @@ a Mac (or a Linux box with Homebrew) before it is fully verified. Its four
 downloaded `v1.28.4` release assets and cross-checked against that release's
 `SHASUMS256.txt` and GitHub's own per-asset `digest` field; the linux-arm64
 binary was executed directly (`--version` printed `1.28.4`) as evidence the
-asset matches what the formula installs. **This formula must be bumped by
-hand on every reliquary-tc release** (`version` + four `sha256` values) —
-`reliquary-tc`'s `publish.yml` does not yet open a PR here automatically; that
-automation is a follow-up, not yet built.
+asset matches what the formula installs.
 
-## Automation
+## Reviewing formula updates
 
-`.github/workflows/bump-reliquary-tc.yml` keeps `Formula/reliquary-tc.rb`
-current on its own: every 6 hours (and on demand) it checks the latest
-non-prerelease, non-draft release of `The-40-Thieves/reliquary-tc`, and if the
-formula's `version` is already at that tag it does nothing. Otherwise it
-downloads that release's `SHASUMS256.txt` and all four platform binaries,
-independently verifies each binary's sha256 against the file before trusting
-it, rewrites the formula's `version` and four `sha256` lines
-(`scripts/bump-reliquary-tc.sh`), and pushes the commit straight to `main` as
-`github-actions[bot]` (this tap has no CI to gate the push on). It runs
-tap-side rather than as a push from reliquary-tc's own `publish.yml` because a
-same-repo commit only needs this workflow's own `GITHUB_TOKEN`, while a
-cross-repo push would need a PAT or GitHub App. It never pushes a tag or cuts
-a release here -- only the formula file changes. To run it by hand: **Actions
-→ bump reliquary-tc formula → Run workflow**, optionally filling in a specific
-`tag` (e.g. `v1.28.5`); leave it blank to bump to the latest release.
+Every six hours, the [formula workflow](https://github.com/The-40-Thieves/homebrew-tap/actions/workflows/bump-reliquary-tc.yml)
+checks the latest stable Reliquary-TC release. If the version matches, it stops.
+Otherwise it downloads all four binaries and verifies their SHA-256 digests against
+the release checksums before updating the formula.
+
+1. Open the workflow run summary and follow **Review the formula and open a pull request**.
+2. Check the version and four digests in `Formula/reliquary-tc.rb`. Open the PR
+   against `main` or continue with the existing PR for that version.
+3. Wait for `license/cla` and the other checks to pass before merging.
+
+The workflow pushes only a version-specific branch such as
+`codex/reliquary-tc-v2.0.1`. Later runs reuse the same branch if the formula still
+matches and there are no unrelated changes. A mismatch stops the run for review.
+To retry, select **Run workflow** on `main`. Leave the tag blank for the latest
+stable release or supply a stable tag such as `v2.0.1`.
