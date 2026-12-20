@@ -12,40 +12,69 @@ fi
 
 formula=Formula/reliquary-tc.rb
 branch="codex/reliquary-tc-${TAG}"
-ref="refs/heads/${branch}"
-url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${branch}?expand=1"
-
-# Only publish a change to this formula, based on the current main branch.
-git fetch --no-tags origin refs/heads/main
-main=$(git rev-parse FETCH_HEAD)
-if [[ $(git rev-parse HEAD) != "$main" ]]; then
-  echo "::error::main changed during verification. Rerun on the latest main."
-  exit 1
-fi
+file=$formula
+title="reliquary-tc ${TAG}: bump formula"
+body="Verified all four release assets in Actions run ${GITHUB_RUN_ID}."
 git diff --exit-code --quiet HEAD -- . ":(exclude)$formula"
 git diff --cached --exit-code --quiet
 if ! grep -Fxq "  version \"${TAG#v}\"" "$formula"; then
   echo "::error::Formula version does not match the verified tag."
   exit 1
 fi
-remote=$(git ls-remote --refs origin "$ref")
-if [[ -n "$remote" ]]; then
-  git fetch --no-tags origin "$ref"
-  # A repeated timer must never overwrite a maintainer's changes or recommend
-  # a branch containing unrelated edits.
-  base=$(git merge-base "$main" FETCH_HEAD)
-  if ! git diff --quiet "$base" FETCH_HEAD -- . ":(exclude)$formula" ||
-     ! git diff --quiet FETCH_HEAD -- "$formula"; then
-    echo "::error::Existing update branch differs. Inspect it before retrying."
-    exit 1
-  fi
-else
-  git add -- "$formula"
-  git -c user.name="github-actions[bot]" \
-    -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-    commit -m "reliquary-tc ${TAG}: bump formula" -- "$formula"
-  git push origin "HEAD:$ref"
+if git diff --quiet HEAD -- "$file"; then
+  echo "Formula unchanged."
+  exit 0
 fi
+
+# Only HEAD on current main can be the parent. Create the branch without moving
+# an existing ref. A failed mutation leaves an empty branch safe to retry.
+api="repos/$GITHUB_REPOSITORY"
+ref="refs/heads/$branch"
+main=$(git rev-parse HEAD)
+if [[ $(gh api "$api/git/ref/heads/main" --jq .object.sha) != "$main" ]]; then
+  echo "::error::main changed. Rerun from the latest main."
+  exit 1
+fi
+remote=$(git ls-remote --refs origin "$ref")
+tip=${remote%%[[:space:]]*}
+if [[ -z "$tip" ]]; then
+  tip=$(gh api --method POST "$api/git/refs" -f ref="$ref" -f sha="$main" --jq .object.sha)
+  [[ "$tip" == "$main" ]]
+fi
+if [[ "$tip" == "$main" ]]; then
+  # GitHub supplies the author and signature from the Actions token. Refuse
+  # concurrent changes via expectedHeadOid, even between the read and write.
+  # shellcheck disable=SC2016 # $input is a GraphQL variable.
+  query='mutation($input: CreateCommitOnBranchInput!) {
+    createCommitOnBranch(input: $input) { commit { oid } }
+  }'
+  # FileAddition.contents is a Base64String. GitHub decodes it before storage.
+  tip=$(base64 -w 0 "$file" |
+    jq -Rs --arg query "$query" --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch" \
+      --arg main "$main" --arg file "$file" --arg title "$title" --arg body "$body" '
+      {query: $query, variables: {input: {
+        branch: {repositoryNameWithOwner: $repo, branchName: $branch},
+        expectedHeadOid: $main, message: {headline: $title, body: $body},
+        fileChanges: {additions: [{path: $file, contents: .}]}
+      }}}' |
+    gh api graphql --input - --jq .data.createCommitOnBranch.commit.oid)
+fi
+[[ "$tip" =~ ^[0-9a-f]{40}$ ]]
+
+# Apply the same checks to a new commit and a retry. Never replace a
+# maintainer's edits or link to an unverified or unrelated branch.
+blob=$(git hash-object --no-filters "$file")
+gh api "$api/compare/$main...$tip" |
+  jq -e --arg main "$main" --arg tip "$tip" --arg file "$file" --arg blob "$blob" '
+    .ahead_by == 1 and (.commits | length) == 1 and
+    (.commits[0] | .sha == $tip and (.parents | length) == 1 and .parents[0].sha == $main and
+      .author.login == "github-actions[bot]" and .commit.verification.verified == true) and
+    (.files | length) == 1 and
+    (.files[0] | .filename == $file and .status == "modified" and .sha == $blob)
+  ' >/dev/null || { echo "::error::Review branch is stale, differs or is unsigned. Inspect $branch."; exit 1; }
+[[ $(gh api "$api/git/ref/heads/$branch" --jq .object.sha) == "$tip" ]]
+[[ $(gh api "$api/git/ref/heads/main" --jq .object.sha) == "$main" ]]
+url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1"
 
 printf '### Reliquary-TC %s\n\n[Review the formula and open a pull request](%s)\n' \
   "$TAG" "$url" >> "$GITHUB_STEP_SUMMARY"

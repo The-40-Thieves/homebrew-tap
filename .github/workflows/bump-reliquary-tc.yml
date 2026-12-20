@@ -108,6 +108,7 @@ jobs:
         if: steps.target.outputs.tag != format('v{0}', steps.current.outputs.current)
         env:
           TAG: ${{ steps.target.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
         run: bash scripts/prepare-formula-review.sh
 
       - name: No update needed
