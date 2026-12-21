@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Run after the workflow has verified all four binaries and updated the formula.
+# Run after the workflow has verified the release assets and updated the formula.
+# FORMULA_NAME, FORMULA_LABEL and VERIFIED_ASSETS name the formula; the defaults
+# are Reliquary-TC's.
 set -euo pipefail
 
 : "${GITHUB_STEP_SUMMARY:?missing step summary}"
@@ -10,11 +12,14 @@ if [[ ! ${TAG:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 1
 fi
 
-formula=Formula/reliquary-tc.rb
-branch="codex/reliquary-tc-${TAG}"
+name=${FORMULA_NAME:-reliquary-tc}
+label=${FORMULA_LABEL:-Reliquary-TC}
+assets=${VERIFIED_ASSETS:-all four release assets}
+formula=Formula/${name}.rb
+branch="codex/${name}-${TAG}"
 file=$formula
-title="reliquary-tc ${TAG}: bump formula"
-body="Verified all four release assets in Actions run ${GITHUB_RUN_ID}."
+title="${name} ${TAG}: bump formula"
+body="Verified ${assets} in Actions run ${GITHUB_RUN_ID}."
 git diff --exit-code --quiet HEAD -- . ":(exclude)$formula"
 git diff --cached --exit-code --quiet
 if ! grep -Fxq "  version \"${TAG#v}\"" "$formula"; then
@@ -76,6 +81,6 @@ gh api "$api/compare/$main...$tip" |
 [[ $(gh api "$api/git/ref/heads/main" --jq .object.sha) == "$main" ]]
 url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1"
 
-printf '### Reliquary-TC %s\n\n[Review the formula and open a pull request](%s)\n' \
-  "$TAG" "$url" >> "$GITHUB_STEP_SUMMARY"
+printf '### %s %s\n\n[Review the formula and open a pull request](%s)\n' \
+  "$label" "$TAG" "$url" >> "$GITHUB_STEP_SUMMARY"
 echo "::notice::Review the formula update at $url"

@@ -9,13 +9,14 @@ Homebrew tap for The 40 Thieves tools.
 ## Install
 
 ```
+brew install the-40-thieves/tap/agent-graph
 brew install the-40-thieves/tap/alexandria-mcp
 brew install the-40-thieves/tap/reliquary-tc
 ```
 
 ### Check or upgrade one installation
 
-Choose the formula you installed. For Reliquary-TC, replace alexandria-mcp with reliquary-tc in each command that names the package.
+Choose the formula you installed. For agent-graph or Reliquary-TC, replace alexandria-mcp with agent-graph or reliquary-tc in each command that names the package.
 
 ```sh
 brew list --versions alexandria-mcp
@@ -26,6 +27,11 @@ brew list --versions alexandria-mcp
 
 ## Formulae
 
+- `agent-graph`: turns transcripts from Claude Code, Codex, Cursor and other
+  coding agents into one queryable graph; installs the `agent-graph` CLI and the
+  `agent-graph-mcp` server from the prebuilt archives on each GitHub release
+  (macOS arm64, Linux arm64/x64). Homepage:
+  https://github.com/The-40-Thieves/agent-graph
 - `alexandria-mcp`: MCP server for natural-language search, full-text reading,
   and cited answers across 152 public research libraries (papers, books, law,
   government records, security advisories, news, and developer docs). Wraps
