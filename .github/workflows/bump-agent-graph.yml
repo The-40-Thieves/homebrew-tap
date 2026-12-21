@@ -76,7 +76,7 @@ jobs:
           gh release download "${TAG}" -R The-40-Thieves/agent-graph \
             -p 'SHA256SUMS.txt' -p 'agent-graph.rb'
           base="https://github.com/The-40-Thieves/agent-graph/releases/download/${TAG}/"
-          for target in aarch64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+          for target in aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
             asset="agent-graph-${TAG}-${target}.tar.gz"
             gh release download "${TAG}" -R The-40-Thieves/agent-graph -p "${asset}"
             expected=$(awk -v f="${asset}" '$2 == f { print $1 }' SHA256SUMS.txt)
@@ -98,9 +98,9 @@ jobs:
               exit 1
             fi
           done
-          if [[ $(grep -c '^ *url "' agent-graph.rb) -ne 3 ]] ||
+          if [[ $(grep -c '^ *url "' agent-graph.rb) -ne 4 ]] ||
             grep -E '^ *url "' agent-graph.rb | grep -vqF "url \"${base}"; then
-            echo "::error::agent-graph.rb must name exactly the three archives of ${TAG}"
+            echo "::error::agent-graph.rb must name exactly the four archives of ${TAG}"
             exit 1
           fi
           if ! grep -Fxq "  version \"${TAG#v}\"" agent-graph.rb; then
@@ -122,7 +122,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FORMULA_NAME: agent-graph
           FORMULA_LABEL: agent-graph
-          VERIFIED_ASSETS: the three Homebrew release archives and the release's formula
+          VERIFIED_ASSETS: the four Homebrew release archives and the release's formula
         run: bash scripts/prepare-formula-review.sh
 
       - name: No update needed
