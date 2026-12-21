@@ -30,7 +30,7 @@ brew list --versions alexandria-mcp
 - `agent-graph`: turns transcripts from Claude Code, Codex, Cursor and other
   coding agents into one queryable graph; installs the `agent-graph` CLI and the
   `agent-graph-mcp` server from the prebuilt archives on each GitHub release
-  (macOS arm64, Linux arm64/x64). Homepage:
+  (macOS arm64, and x64 from the release after v0.1.0; Linux arm64/x64). Homepage:
   https://github.com/The-40-Thieves/agent-graph
 - `alexandria-mcp`: MCP server for natural-language search, full-text reading,
   and cited answers across 152 public research libraries (papers, books, law,
