@@ -1,0 +1,132 @@
+name: bump agent-graph formula
+on:
+  schedule:
+    - cron: '30 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'agent-graph release tag to bump to, e.g. v0.2.0 (empty = latest non-prerelease, non-draft release)'
+        type: string
+        default: ''
+
+concurrency:
+  group: agent-graph-formula
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Determine target tag
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_TAG}" ]]; then
+            tag="${INPUT_TAG}"
+          else
+            tag=$(gh release list \
+              -R The-40-Thieves/agent-graph \
+              --exclude-drafts \
+              --exclude-pre-releases \
+              --limit 1 \
+              --json tagName \
+              --jq '.[0].tagName')
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::expected a stable release tag such as v0.2.0"
+            exit 1
+          fi
+          echo "tag=${tag}" >>"${GITHUB_OUTPUT}"
+
+      - name: Compare against the formula's current version
+        id: current
+        run: |
+          set -euo pipefail
+          current=$(sed -nE 's/^  version "([^"]+)"$/\1/p' Formula/agent-graph.rb)
+          if [[ -z "${current}" ]]; then
+            echo "::error::could not read the current version from Formula/agent-graph.rb"
+            exit 1
+          fi
+          echo "current=${current}" >>"${GITHUB_OUTPUT}"
+
+      # agent-graph's release workflow publishes a finished formula (agent-graph.rb) next to the
+      # archives. Take it only after recomputing every archive's digest, checking SHA256SUMS.txt
+      # agrees, and checking that each url in the formula points at this release and is pinned to
+      # the digest just recomputed for it.
+      - name: Download and verify release assets
+        if: steps.target.outputs.tag != format('v{0}', steps.current.outputs.current)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/agent-graph-release
+          cd /tmp/agent-graph-release
+          gh release download "${TAG}" -R The-40-Thieves/agent-graph \
+            -p 'SHA256SUMS.txt' -p 'agent-graph.rb'
+          base="https://github.com/The-40-Thieves/agent-graph/releases/download/${TAG}/"
+          for target in aarch64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+            asset="agent-graph-${TAG}-${target}.tar.gz"
+            gh release download "${TAG}" -R The-40-Thieves/agent-graph -p "${asset}"
+            expected=$(awk -v f="${asset}" '$2 == f { print $1 }' SHA256SUMS.txt)
+            if [[ -z "${expected}" ]]; then
+              echo "::error::SHA256SUMS.txt has no entry for ${asset}"
+              exit 1
+            fi
+            actual=$(sha256sum "${asset}" | awk '{ print $1 }')
+            if [[ "${actual}" != "${expected}" ]]; then
+              echo "::error::${asset}: downloaded sha256 ${actual} does not match SHA256SUMS.txt's ${expected}"
+              exit 1
+            fi
+            pinned=$(awk -v u="${base}${asset}" '
+              index($0, "url \"" u "\"") { want = 1; next }
+              want && /sha256 "/ { match($0, /"[0-9a-f]+"/); print substr($0, RSTART + 1, RLENGTH - 2); exit }
+            ' agent-graph.rb)
+            if [[ "${pinned}" != "${actual}" ]]; then
+              echo "::error::agent-graph.rb pins ${asset} to '${pinned}', not the recomputed ${actual}"
+              exit 1
+            fi
+          done
+          if [[ $(grep -c '^ *url "' agent-graph.rb) -ne 3 ]] ||
+            grep -E '^ *url "' agent-graph.rb | grep -vqF "url \"${base}"; then
+            echo "::error::agent-graph.rb must name exactly the three archives of ${TAG}"
+            exit 1
+          fi
+          if ! grep -Fxq "  version \"${TAG#v}\"" agent-graph.rb; then
+            echo "::error::agent-graph.rb's version does not match ${TAG}"
+            exit 1
+          fi
+
+      - name: Bump the formula
+        if: steps.target.outputs.tag != format('v{0}', steps.current.outputs.current)
+        run: |
+          set -euo pipefail
+          cp /tmp/agent-graph-release/agent-graph.rb Formula/agent-graph.rb
+          ruby -c Formula/agent-graph.rb
+
+      - name: Prepare the formula review branch
+        if: steps.target.outputs.tag != format('v{0}', steps.current.outputs.current)
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          FORMULA_NAME: agent-graph
+          FORMULA_LABEL: agent-graph
+          VERIFIED_ASSETS: the three Homebrew release archives and the release's formula
+        run: bash scripts/prepare-formula-review.sh
+
+      - name: No update needed
+        if: steps.target.outputs.tag == format('v{0}', steps.current.outputs.current)
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+        run: echo "::notice::Formula/agent-graph.rb is already at ${TAG}, nothing to do"
