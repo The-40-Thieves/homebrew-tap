@@ -1,24 +1,30 @@
 class AgentGraph < Formula
   desc "Cross-agent transcript graph extractor, query CLI, and MCP server"
   homepage "https://github.com/The-40-Thieves/agent-graph"
-  version "0.1.0"
+  version "0.1.1"
   license "Apache-2.0"
 
   on_macos do
-    depends_on arch: :arm64
-    url "https://github.com/The-40-Thieves/agent-graph/releases/download/v0.1.0/agent-graph-v0.1.0-aarch64-apple-darwin.tar.gz"
-    sha256 "58d545a66eaeb398429ae9c040cba503fd588676cd8b32324b80461e63b299a2"
+    on_arm do
+      url "https://github.com/The-40-Thieves/agent-graph/releases/download/v0.1.1/agent-graph-v0.1.1-aarch64-apple-darwin.tar.gz"
+      sha256 "19be86aa34fe2065ec2bfaa9ef4b336834c30261aba26c03f3cd8b595cbefd34"
+    end
+
+    on_intel do
+      url "https://github.com/The-40-Thieves/agent-graph/releases/download/v0.1.1/agent-graph-v0.1.1-x86_64-apple-darwin.tar.gz"
+      sha256 "3e103131378aeb8d82532445b24b1e47c32615cebdb27ee83a2ba46b8db7bde4"
+    end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/The-40-Thieves/agent-graph/releases/download/v0.1.0/agent-graph-v0.1.0-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "c590852727e313a0464a597999b4ea9631a323f94d36cccab21259011e0ce061"
+      url "https://github.com/The-40-Thieves/agent-graph/releases/download/v0.1.1/agent-graph-v0.1.1-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "d52a33f59e1ef52b7a4f001a9e05dd45d1e56f8e4cfe23f33a1cc82b09156374"
     end
 
     on_arm do
-      url "https://github.com/The-40-Thieves/agent-graph/releases/download/v0.1.0/agent-graph-v0.1.0-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "3b57e6273943262e830a312210c001e4544e4e728d9886538c92becbb7922c82"
+      url "https://github.com/The-40-Thieves/agent-graph/releases/download/v0.1.1/agent-graph-v0.1.1-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "781d25395cca885499ed973ee8c8b28276af4fa1b7882ddf681c78b5c9eafca4"
     end
   end
 
